@@ -12,10 +12,13 @@ phases:
 
   build:
     commands:
-      - rm -f docs/coding-agent-review-01-single-ec2.json
       - node agents/coding-agent.cjs
-      - test -s docs/coding-agent-review-01-single-ec2.json
+      - test -s generated/ai-repaired.json
+      - aws cloudformation validate-template --template-body file://generated/ai-repaired.json
+      - sha256sum generated/ai-repaired.json
 
 artifacts:
   files:
     - docs/coding-agent-review-01-single-ec2.json
+    - docs/coding-agent-repair-proposal.json
+    - generated/ai-repaired.json

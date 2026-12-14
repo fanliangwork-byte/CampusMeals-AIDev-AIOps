@@ -1,0 +1,79 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CampusMeals CI/CD foundation: GitHub source, evidence-based AI review, and human approval. Deployment stages are added after review verification.",
+  "Parameters": {
+    "ConnectionArn": {"Type": "String"},
+    "RepositoryId": {"Type": "String", "Default": "fanliangwork-byte/CampusMeals-AIDev-AIOps"},
+    "BranchName": {"Type": "String", "Default": "main"}
+  },
+  "Resources": {
+    "PipelineArtifacts": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "PublicAccessBlockConfiguration": {"BlockPublicAcls": true, "IgnorePublicAcls": true, "BlockPublicPolicy": true, "RestrictPublicBuckets": true},
+        "BucketEncryption": {"ServerSideEncryptionConfiguration": [{"ServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]},
+        "LifecycleConfiguration": {"Rules": [{"Id": "ExpireDemoArtifacts", "Status": "Enabled", "ExpirationInDays": 14}]}
+      }
+    },
+    "ReviewLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {"LogGroupName": "/aws/codebuild/campusmeals-ai-review", "RetentionInDays": 14}
+    },
+    "ReviewRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "codebuild.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+        "Policies": [{"PolicyName": "ReviewOnly", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::GetAtt": ["ReviewLogs", "Arn"]}},
+          {"Effect": "Allow", "Action": ["s3:GetBucketLocation", "s3:GetBucketAcl", "s3:ListBucket"], "Resource": {"Fn::GetAtt": ["PipelineArtifacts", "Arn"]}},
+          {"Effect": "Allow", "Action": ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"], "Resource": {"Fn::Sub": "${PipelineArtifacts.Arn}/*"}},
+          {"Effect": "Allow", "Action": ["ssm:GetParameters"], "Resource": {"Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/campusmeals/bedrock/api-key"}}
+        ]}}]
+      }
+    },
+    "ReviewProject": {
+      "Type": "AWS::CodeBuild::Project",
+      "Properties": {
+        "Name": "campusmeals-ai-review",
+        "ServiceRole": {"Fn::GetAtt": ["ReviewRole", "Arn"]},
+        "Source": {"Type": "CODEPIPELINE", "BuildSpec": "buildspec-review.yml"},
+        "Artifacts": {"Type": "CODEPIPELINE"},
+        "Environment": {"Type": "LINUX_CONTAINER", "ComputeType": "BUILD_GENERAL1_SMALL", "Image": "aws/codebuild/standard:7.0", "ImagePullCredentialsType": "CODEBUILD", "PrivilegedMode": false},
+        "TimeoutInMinutes": 10,
+        "LogsConfig": {"CloudWatchLogs": {"Status": "ENABLED", "GroupName": {"Ref": "ReviewLogs"}}}
+      }
+    },
+    "PipelineRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "codepipeline.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+        "Policies": [{"PolicyName": "PipelineActions", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Effect": "Allow", "Action": ["codeconnections:UseConnection", "codestar-connections:UseConnection"], "Resource": {"Ref": "ConnectionArn"}},
+          {"Effect": "Allow", "Action": ["s3:GetBucketLocation", "s3:GetBucketVersioning", "s3:ListBucket"], "Resource": {"Fn::GetAtt": ["PipelineArtifacts", "Arn"]}},
+          {"Effect": "Allow", "Action": ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"], "Resource": {"Fn::Sub": "${PipelineArtifacts.Arn}/*"}},
+          {"Effect": "Allow", "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"], "Resource": {"Fn::GetAtt": ["ReviewProject", "Arn"]}}
+        ]}}]
+      }
+    },
+    "Pipeline": {
+      "Type": "AWS::CodePipeline::Pipeline",
+      "Properties": {
+        "Name": "campusmeals-pipeline",
+        "PipelineType": "V1",
+        "RoleArn": {"Fn::GetAtt": ["PipelineRole", "Arn"]},
+        "ArtifactStore": {"Type": "S3", "Location": {"Ref": "PipelineArtifacts"}},
+        "RestartExecutionOnUpdate": false,
+        "Stages": [
+          {"Name": "Source", "Actions": [{"Name": "GitHub", "ActionTypeId": {"Category": "Source", "Owner": "AWS", "Provider": "CodeStarSourceConnection", "Version": "1"}, "Configuration": {"ConnectionArn": {"Ref": "ConnectionArn"}, "FullRepositoryId": {"Ref": "RepositoryId"}, "BranchName": {"Ref": "BranchName"}, "OutputArtifactFormat": "CODE_ZIP", "DetectChanges": "true"}, "OutputArtifacts": [{"Name": "SourceArtifact"}], "RunOrder": 1}]},
+          {"Name": "AIReview", "Actions": [{"Name": "CodingAgent", "ActionTypeId": {"Category": "Build", "Owner": "AWS", "Provider": "CodeBuild", "Version": "1"}, "Configuration": {"ProjectName": {"Ref": "ReviewProject"}}, "InputArtifacts": [{"Name": "SourceArtifact"}], "OutputArtifacts": [{"Name": "ReviewArtifact"}], "RunOrder": 1}]},
+          {"Name": "HumanApproval", "Actions": [{"Name": "ApproveReview", "ActionTypeId": {"Category": "Approval", "Owner": "AWS", "Provider": "Manual", "Version": "1"}, "Configuration": {"CustomData": "Read the current CodingAgent build log and review artifact. Approve only after evaluating evidence and recommendations."}, "RunOrder": 1}]}
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "PipelineName": {"Value": {"Ref": "Pipeline"}},
+    "ReviewProjectName": {"Value": {"Ref": "ReviewProject"}},
+    "PipelineArtifactBucket": {"Value": {"Ref": "PipelineArtifacts"}}
+  }
+}
