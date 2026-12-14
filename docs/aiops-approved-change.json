@@ -1,0 +1,43 @@
+{
+  "source": "Actual CodePipeline review and AIOps proposal artifacts",
+  "codingPipelineExecutionId": "9338e3d4-c061-4828-a1bf-b026842c0495",
+  "aiopsPipelineExecutionId": "f64b08fb-b068-49da-bed0-e570b7a65b65",
+  "codingTemplateSha256": "efff2ced4e0006a0259f19d6203bbdcc3e0c47b81663110596cdc58e465e7b10",
+  "aiopsProposalSha256": "208dc1cec510ceaebf0b5d9356d02d635c5293f7044c5dbd5f1c839d26ba0899",
+  "reconciledTemplateSha256": "881bfc905e72d8ae20b1a978e8afe8d26d8c7524098ed9aa8b25ed781ad69822",
+  "model": "qwen.qwen3-coder-next",
+  "capturedAt": "2026-12-14T07:45:34.325Z",
+  "proposal": {
+    "action": "increase_capacity",
+    "diagnosis": "The Auto Scaling Group is at maximum capacity (max=1), with a single instance consistently at near-100% CPU (99.996–99.998%) in the last two evaluation periods, triggering the capacity alarm (threshold=70%). Prior datapoints (07:30–07:41) show stable lowCPU (~0.17–0.29), indicating a sudden traffic or workload spike — likely due to a突发 increase (e.g., end-of-day peak, coupon redemption, or scheduled event).",
+    "reason": "To restore healthy CPU utilization (targeting ≤70%), we need at least two instances: with 2 instances, each would handle ~50% of the load (≈50% CPU), well below the alarm threshold. Since the current desired=1 and max=1, we must increase max and desired to 2. Budget allows up to 3 instances, but 2 is the minimal sufficient increase to resolve the spike without over-provisioning.",
+    "tradeoff": "Doubling from 1 to 2 instances nearly doubles base compute cost during the spike. However, maintaining only one instance risks sustained overload, degraded response times, and potential service failures. Since budgetMaxInstances=3, 2 instances allow headroom for future small spikes and provide redundancy, while avoiding higher cost of scaling to 3 when not strictly necessary.",
+    "newMax": 2,
+    "newDesired": 2
+  },
+  "approvedChanges": {
+    "resourceLogicalId": "WebAutoScalingGroup",
+    "MinSize": {
+      "before": 1,
+      "after": 1
+    },
+    "MaxSize": {
+      "before": 1,
+      "after": 2
+    },
+    "DesiredCapacity": {
+      "before": 1,
+      "after": 2
+    }
+  },
+  "verification": {
+    "applyPipeline": "Succeeded (user console screenshot)",
+    "instancesInService": 2,
+    "healthyAlbTargets": 2,
+    "availabilityZones": [
+      "us-east-1a",
+      "us-east-1b"
+    ]
+  },
+  "limitations": "CPU load was injected on one EC2 instance, not real HTTP traffic. The model’s forecast of per-instance CPU reduction assumes distributable load and was not verified. This record is derived from the actual artifacts and observed screenshots, not a new model call. CloudFormation reconciliation and Git commit remain pending."
+}
