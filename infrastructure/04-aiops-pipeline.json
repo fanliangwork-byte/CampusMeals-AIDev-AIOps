@@ -1,0 +1,673 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CampusMeals AIOps: real CloudWatch incident, Bedrock proposal, SNS approval, bounded runtime apply.",
+  "Parameters": {
+    "ConnectionArn": {
+      "Type": "String"
+    },
+    "RepositoryId": {
+      "Type": "String",
+      "Default": "fanliangwork-byte/CampusMeals-AIDev-AIOps"
+    },
+    "BranchName": {
+      "Type": "String",
+      "Default": "aiops-demo"
+    },
+    "ApprovalEmail": {
+      "Type": "String",
+      "Description": "Email address for approval notifications; subscription must be confirmed."
+    }
+  },
+  "Resources": {
+    "Artifacts": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "IgnorePublicAcls": true,
+          "BlockPublicPolicy": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "ExpireArtifacts",
+              "Status": "Enabled",
+              "ExpirationInDays": 14
+            }
+          ]
+        }
+      }
+    },
+    "ApprovalTopic": {
+      "Type": "AWS::SNS::Topic",
+      "Properties": {
+        "TopicName": "campusmeals-approval-notices"
+      }
+    },
+    "ApprovalEmailSubscription": {
+      "Type": "AWS::SNS::Subscription",
+      "Properties": {
+        "TopicArn": {
+          "Ref": "ApprovalTopic"
+        },
+        "Protocol": "email",
+        "Endpoint": {
+          "Ref": "ApprovalEmail"
+        }
+      }
+    },
+    "DiagnoseLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/codebuild/campusmeals-aiops-diagnose",
+        "RetentionInDays": 14
+      }
+    },
+    "DiagnoseRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "codebuild.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "DiagnoseActions",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "DiagnoseLogs",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetBucketLocation",
+                    "s3:GetBucketAcl",
+                    "s3:ListBucket",
+                    "s3:GetBucketVersioning"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Artifacts",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:GetObjectVersion"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "${Artifacts.Arn}/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "cloudformation:DescribeStacks",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/campusmeals-infrastructure/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "autoscaling:DescribeAutoScalingGroups",
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:PutObject",
+                  "Resource": {
+                    "Fn::Sub": "${Artifacts.Arn}/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "cloudwatch:DescribeAlarms",
+                    "cloudwatch:GetMetricStatistics"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "ssm:GetParameters",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/campusmeals/bedrock/api-key"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "DiagnoseProject": {
+      "Type": "AWS::CodeBuild::Project",
+      "Properties": {
+        "Name": "campusmeals-aiops-diagnose",
+        "ServiceRole": {
+          "Fn::GetAtt": [
+            "DiagnoseRole",
+            "Arn"
+          ]
+        },
+        "Source": {
+          "Type": "CODEPIPELINE",
+          "BuildSpec": "buildspec-aiops.yml"
+        },
+        "Artifacts": {
+          "Type": "CODEPIPELINE"
+        },
+        "Environment": {
+          "Type": "LINUX_CONTAINER",
+          "ComputeType": "BUILD_GENERAL1_SMALL",
+          "Image": "aws/codebuild/standard:7.0",
+          "ImagePullCredentialsType": "CODEBUILD",
+          "PrivilegedMode": false
+        },
+        "TimeoutInMinutes": 10,
+        "LogsConfig": {
+          "CloudWatchLogs": {
+            "Status": "ENABLED",
+            "GroupName": {
+              "Ref": "DiagnoseLogs"
+            }
+          }
+        }
+      }
+    },
+    "ApplyLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/codebuild/campusmeals-aiops-apply",
+        "RetentionInDays": 14
+      }
+    },
+    "ApplyRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "codebuild.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "ApplyActions",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "ApplyLogs",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetBucketLocation",
+                    "s3:GetBucketAcl",
+                    "s3:ListBucket",
+                    "s3:GetBucketVersioning"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Artifacts",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:GetObjectVersion"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "${Artifacts.Arn}/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "cloudformation:DescribeStacks",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/campusmeals-infrastructure/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "autoscaling:DescribeAutoScalingGroups",
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "autoscaling:UpdateAutoScalingGroup",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:autoscaling:${AWS::Region}:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/campusmeals-infrastructure-*"
+                  },
+                  "Condition": {
+                    "NumericLessThanEquals": {
+                      "autoscaling:MaxSize": 3
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ApplyProject": {
+      "Type": "AWS::CodeBuild::Project",
+      "Properties": {
+        "Name": "campusmeals-aiops-apply",
+        "ServiceRole": {
+          "Fn::GetAtt": [
+            "ApplyRole",
+            "Arn"
+          ]
+        },
+        "Source": {
+          "Type": "CODEPIPELINE",
+          "BuildSpec": "buildspec-aiops-apply.yml"
+        },
+        "Artifacts": {
+          "Type": "CODEPIPELINE"
+        },
+        "Environment": {
+          "Type": "LINUX_CONTAINER",
+          "ComputeType": "BUILD_GENERAL1_SMALL",
+          "Image": "aws/codebuild/standard:7.0",
+          "ImagePullCredentialsType": "CODEBUILD",
+          "PrivilegedMode": false
+        },
+        "TimeoutInMinutes": 10,
+        "LogsConfig": {
+          "CloudWatchLogs": {
+            "Status": "ENABLED",
+            "GroupName": {
+              "Ref": "ApplyLogs"
+            }
+          }
+        }
+      }
+    },
+    "PipelineRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "codepipeline.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "OpsPipelineActions",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetBucketLocation",
+                    "s3:GetBucketAcl",
+                    "s3:ListBucket",
+                    "s3:GetBucketVersioning"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Artifacts",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:GetObjectVersion"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "${Artifacts.Arn}/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:PutObject",
+                  "Resource": {
+                    "Fn::Sub": "${Artifacts.Arn}/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "codeconnections:UseConnection",
+                    "codestar-connections:UseConnection"
+                  ],
+                  "Resource": {
+                    "Ref": "ConnectionArn"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "codebuild:StartBuild",
+                    "codebuild:BatchGetBuilds"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "DiagnoseProject",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "ApplyProject",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "sns:Publish",
+                  "Resource": {
+                    "Ref": "ApprovalTopic"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Pipeline": {
+      "Type": "AWS::CodePipeline::Pipeline",
+      "Properties": {
+        "Name": "campusmeals-aiops",
+        "PipelineType": "V1",
+        "RoleArn": {
+          "Fn::GetAtt": [
+            "PipelineRole",
+            "Arn"
+          ]
+        },
+        "ArtifactStore": {
+          "Type": "S3",
+          "Location": {
+            "Ref": "Artifacts"
+          }
+        },
+        "RestartExecutionOnUpdate": false,
+        "Stages": [
+          {
+            "Name": "Source",
+            "Actions": [
+              {
+                "Name": "GitHub",
+                "ActionTypeId": {
+                  "Category": "Source",
+                  "Owner": "AWS",
+                  "Provider": "CodeStarSourceConnection",
+                  "Version": "1"
+                },
+                "Configuration": {
+                  "ConnectionArn": {
+                    "Ref": "ConnectionArn"
+                  },
+                  "FullRepositoryId": {
+                    "Ref": "RepositoryId"
+                  },
+                  "BranchName": {
+                    "Ref": "BranchName"
+                  },
+                  "OutputArtifactFormat": "CODE_ZIP",
+                  "DetectChanges": "false"
+                },
+                "RunOrder": 1,
+                "OutputArtifacts": [
+                  {
+                    "Name": "OpsSource"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "Name": "AIOpsReview",
+            "Actions": [
+              {
+                "Name": "Diagnose",
+                "ActionTypeId": {
+                  "Category": "Build",
+                  "Owner": "AWS",
+                  "Provider": "CodeBuild",
+                  "Version": "1"
+                },
+                "Configuration": {
+                  "ProjectName": {
+                    "Ref": "DiagnoseProject"
+                  }
+                },
+                "RunOrder": 1,
+                "InputArtifacts": [
+                  {
+                    "Name": "OpsSource"
+                  }
+                ],
+                "OutputArtifacts": [
+                  {
+                    "Name": "OpsProposal"
+                  }
+                ],
+                "Namespace": "OpsReview"
+              }
+            ]
+          },
+          {
+            "Name": "HumanApproval",
+            "Actions": [
+              {
+                "Name": "ApproveScaling",
+                "ActionTypeId": {
+                  "Category": "Approval",
+                  "Owner": "AWS",
+                  "Provider": "Manual",
+                  "Version": "1"
+                },
+                "Configuration": {
+                  "NotificationArn": {
+                    "Ref": "ApprovalTopic"
+                  },
+                  "CustomData": "#{OpsReview.REVIEW_SUMMARY}",
+                  "ExternalEntityLink": "#{OpsReview.REVIEW_URL}"
+                },
+                "RunOrder": 1
+              }
+            ]
+          },
+          {
+            "Name": "Apply",
+            "Actions": [
+              {
+                "Name": "ApplyApprovedScaling",
+                "ActionTypeId": {
+                  "Category": "Build",
+                  "Owner": "AWS",
+                  "Provider": "CodeBuild",
+                  "Version": "1"
+                },
+                "Configuration": {
+                  "ProjectName": {
+                    "Ref": "ApplyProject"
+                  },
+                  "PrimarySource": "OpsSource"
+                },
+                "RunOrder": 1,
+                "InputArtifacts": [
+                  {
+                    "Name": "OpsSource"
+                  },
+                  {
+                    "Name": "OpsProposal"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "AlarmEventRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "events.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "StartAIOpsOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "codepipeline:StartPipelineExecution",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${Pipeline}"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "AlarmEventRule": {
+      "Type": "AWS::Events::Rule",
+      "Properties": {
+        "Name": "campusmeals-aiops-capacity-alarm",
+        "Description": "Start AIOps when the deployed capacity alarm enters ALARM; prefix survives stack reset.",
+        "State": "ENABLED",
+        "EventPattern": {
+          "source": [
+            "aws.cloudwatch"
+          ],
+          "detail-type": [
+            "CloudWatch Alarm State Change"
+          ],
+          "detail": {
+            "alarmName": [
+              {
+                "prefix": "campusmeals-infrastructure-DemoCapacityAlarm-"
+              }
+            ],
+            "state": {
+              "value": [
+                "ALARM"
+              ]
+            }
+          }
+        },
+        "Targets": [
+          {
+            "Id": "StartAIOps",
+            "Arn": {
+              "Fn::Sub": "arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${Pipeline}"
+            },
+            "RoleArn": {
+              "Fn::GetAtt": [
+                "AlarmEventRole",
+                "Arn"
+              ]
+            },
+            "RetryPolicy": {
+              "MaximumEventAgeInSeconds": 300,
+              "MaximumRetryAttempts": 2
+            }
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "PipelineName": {
+      "Value": {
+        "Ref": "Pipeline"
+      }
+    },
+    "ApprovalTopicArn": {
+      "Value": {
+        "Ref": "ApprovalTopic"
+      }
+    },
+    "EventRuleName": {
+      "Value": {
+        "Ref": "AlarmEventRule"
+      }
+    }
+  }
+}
