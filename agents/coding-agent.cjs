@@ -342,6 +342,7 @@ async function main() {
     fs.writeFileSync(destination,
       JSON.stringify(template, null, 2) + '\n');
 
+    fs.writeFileSync(path.join(root,'docs/coding-agent-repair-proposal.json'),JSON.stringify({source:'approved-aiops-feedback',approvedChanges:change,candidateSha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(destination)).digest('hex'),appliedChanges:false},null,2));
     console.log('AIOps feedback accepted: MaxSize = 2');
     return;
   }
