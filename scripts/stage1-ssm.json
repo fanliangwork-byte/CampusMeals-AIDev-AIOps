@@ -1,0 +1,23 @@
+{
+  "commands": [
+    "set -eu",
+    "cloud-init status --wait",
+    "mkdir -p /opt/campusmeals",
+    "for f in index.js package.json package-lock.json; do aws s3 cp \"s3://campusmeals-infrastructure-artifactbucket-6qxz4glhnsa7/stage1/$f\" \"/opt/campusmeals/$f\" --region us-east-1; done",
+    "cd /opt/campusmeals",
+    "NODE_BIN=$(command -v node || command -v node-22)",
+    "NPM_BIN=$(command -v npm || command -v npm-22)",
+    "\"$NODE_BIN\" --version",
+    "\"$NPM_BIN\" --version",
+    "chown -R ec2-user:ec2-user /opt/campusmeals",
+    "runuser -u ec2-user -- \"$NPM_BIN\" ci --omit=dev",
+    "printf '%s\\n' '[Unit]' 'Description=CampusMeals API' 'After=network.target' '[Service]' 'User=ec2-user' 'WorkingDirectory=/opt/campusmeals' \"ExecStart=$NODE_BIN /opt/campusmeals/index.js\" 'Restart=on-failure' '[Install]' 'WantedBy=multi-user.target' > /etc/systemd/system/campusmeals.service",
+    "systemctl daemon-reload",
+    "systemctl enable campusmeals",
+    "systemctl restart campusmeals",
+    "curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/api/health"
+  ],
+  "executionTimeout": [
+    "600"
+  ]
+}

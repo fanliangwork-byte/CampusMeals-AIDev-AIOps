@@ -1,0 +1,57 @@
+@if (accountService.session()) {
+
+<h1>My Account</h1>
+
+<p>Welcome, {{accountService.session().email}}</p>
+
+<button routerLink="/my-orders">My Orders</button>
+
+@if (cartService.count() > 0) {
+<button routerLink="/checkout">Return to Checkout</button>
+} @else {
+<button routerLink="/order">Start Order</button>
+}
+
+<button (click)="accountService.signOut()">
+    Sign Out
+</button>
+
+} @else {
+
+<h1>{{isSignUp ? 'Sign Up' : 'Sign In'}}</h1>
+
+<form #f="ngForm" (ngSubmit)="onFormSubmit(f)">
+
+    <p>Email</p>
+
+    <input type="email" name="email" ngModel email required>
+
+    <p>Password</p>
+
+    <input type="password" name="password" ngModel required>
+
+    <p>
+        <button type="submit">
+            {{isSignUp ? 'Sign Up' : 'Sign In'}}
+        </button>
+
+        <button type="reset">Clear</button>
+    </p>
+
+</form>
+
+@if (isSignUp) {
+
+<p>Already have an account?</p>
+
+<button (click)="isSignUp = false">Sign In</button>
+
+} @else {
+
+<p>No account yet?</p>
+
+<button (click)="isSignUp = true">Sign Up</button>
+
+}
+
+}

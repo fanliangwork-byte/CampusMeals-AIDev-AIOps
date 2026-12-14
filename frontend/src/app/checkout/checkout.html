@@ -1,0 +1,84 @@
+<h1>Checkout</h1>
+
+<div class="checkout-container">
+
+    <section class="order-summary">
+
+        <h2>Your Order</h2>
+
+        @for (item of cartService.items(); track item.id) {
+        <div class="order-item">
+
+            <span>{{item.name}}</span>
+
+            <div class="quantity">
+                <button (click)="cartService.decreaseItem(item.id)">-</button>
+                {{item.quantity}}
+                <button (click)="cartService.addItem(item)">+</button>
+            </div>
+
+            <span>${{(item.price * item.quantity).toFixed(2)}}</span>
+
+        </div>
+        } @empty {
+        <p>Your cart is empty.</p>
+        }
+        <hr>
+
+        <p>Subtotal: ${{cartService.subtotal().toFixed(2)}}</p>
+
+        <p>Tax: ${{cartService.tax().toFixed(2)}}</p>
+
+        <h3>Total: ${{cartService.total().toFixed(2)}}</h3>
+
+        <button routerLink="/order">Change Items</button>
+
+    </section>
+
+    <section class="pickup-information">
+
+        <h2>Pickup Information</h2>
+
+        <form #f="ngForm" (ngSubmit)="proceedToPayment(f)">
+
+            <p>Pickup Name</p>
+
+            <input name="name" [(ngModel)]="cartService.pickup.name" required>
+
+            <p>Pickup Location</p>
+
+            <select name="location" [(ngModel)]="cartService.pickup.location" required>
+                <option value="">Choose location</option>
+                <option>Anderson Student Center</option>
+                <option>Minneapolis Campus</option>
+            </select>
+
+            <p>Pickup Date: {{cartService.menuDay()}}</p>
+
+            <p>Pickup Time</p>
+
+            <select name="time" [(ngModel)]="cartService.pickup.time" required>
+
+                <option value="">Choose time</option>
+
+                @for (time of cartService.getPickupSlots(); track time) {
+                <option [value]="time">{{time}}</option>
+                }
+
+            </select>
+
+            <p>
+                <button type="button" routerLink="/order">
+                    Cancel
+                </button>
+
+                <button type="submit">
+                    Proceed to Payment
+                </button>
+            </p>
+
+        </form>
+
+    </section>
+
+</div>

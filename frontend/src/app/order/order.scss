@@ -1,0 +1,89 @@
+.menu-layout {
+    display: flex;
+    gap: 25px;
+    align-items: flex-start;
+}
+
+.categories {
+    width: 180px;
+    flex-shrink: 0;
+    background-color: white;
+    padding: 15px;
+    border-radius: 8px;
+    position: sticky;
+    top: 20px;
+}
+
+.categories button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    margin: 8px 0;
+}
+
+.menu-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.food-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.food-card {
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+@media (max-width: 600px) {
+    .menu-layout {
+        flex-direction: column;
+    }
+
+    .categories {
+        width: 100%;
+        position: static;
+    }
+
+    .menu-content {
+        width: 100%;
+    }
+
+    .food-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+button:disabled {
+    background-color: #ccc;
+    cursor: default;
+}
+
+.menu-dates {
+    margin-bottom: 25px;
+}
+
+.menu-dates .selected {
+    background-color: #e3e9e3;
+    border: 1px solid #24382b;
+    font-weight: bold;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.food-card img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 8px;
+    display: block;
+}

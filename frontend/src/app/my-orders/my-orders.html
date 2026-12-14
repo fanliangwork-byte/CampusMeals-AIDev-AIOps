@@ -1,0 +1,54 @@
+<h1>My Orders</h1>
+
+@if (accountService.session()) {
+
+<button routerLink="/account">Back</button>
+
+<button (click)="accountService.signOut()">
+    Sign Out
+</button>
+
+@for (order of orders(); track order.id) {
+
+<section class="order-card">
+
+    <h3>Order #{{order.id.slice(0, 8).toUpperCase()}}</h3>
+
+    <p>Order Status: <strong>{{order.status}}</strong></p>
+    <p>Order Date: {{order.placedDate}}</p>
+    <p>Pickup Date: {{order.menuDay}}</p>
+    <p>Pickup: {{order.pickup.location}}</p>
+    <p>Time: {{order.pickup.time}}</p>
+    <p>Total: ${{order.total.toFixed(2)}}</p>
+
+    <button (click)="viewDetails(order.id)">
+        View Details
+    </button>
+
+    @if (order.status === 'Confirmed') {
+    <button (click)="completeOrder(order.id)">
+        Mark as Picked Up (Demo)
+    </button>
+    }
+
+    @if (selectedId === order.id) {
+    @for (item of order.items; track item.id) {
+    <p>{{item.name}} x {{item.quantity}}</p>
+    }
+
+    <p>Payment: {{order.paymentMethod}}</p>
+    }
+
+</section>
+
+} @empty {
+<p>No orders to display.</p>
+}
+
+} @else {
+
+<p>Please sign in to view your orders.</p>
+
+<button routerLink="/account">Sign In</button>
+
+}

@@ -1,0 +1,30 @@
+.confirmation {
+    max-width: 600px;
+    margin: 30px auto;
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 35px;
+}
+
+.success-icon {
+    font-size: 45px;
+    color: #24382b;
+}
+
+.receipt-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    text-align: left;
+    padding: 12px 0;
+}
+
+.receipt-row strong {
+    text-align: right;
+}
+
+.total {
+    font-size: 22px;
+    margin-bottom: 20px;
+}

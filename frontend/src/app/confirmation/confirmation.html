@@ -1,0 +1,54 @@
+@if (order) {
+
+    <section class="confirmation">
+
+        <div class="success-icon">✓</div>
+
+        <h1>Order Confirmed</h1>
+        <p>Thank you for your order. (Demo)</p>
+
+        <hr>
+
+        <div class="receipt-row">
+            <span>Order Number</span>
+            <strong>{{order.id.slice(0, 8).toUpperCase()}}</strong>
+        </div>
+
+        <div class="receipt-row">
+            <span>Pickup Name</span>
+            <strong>{{order.pickup.name}}</strong>
+        </div>
+
+        <div class="receipt-row">
+            <span>Pickup Location</span>
+            <strong>{{order.pickup.location}}</strong>
+        </div>
+
+        <div class="receipt-row">
+            <span>Pickup Date</span>
+            <strong>{{order.menuDay}}</strong>
+        </div>
+
+        <div class="receipt-row">
+            <span>Pickup Time</span>
+            <strong>{{order.pickup.time}}</strong>
+        </div>
+
+        <hr>
+
+        <div class="receipt-row total">
+            <strong>Total</strong>
+            <strong>${{order.total.toFixed(2)}}</strong>
+        </div>
+
+        <button routerLink="/my-orders">My Orders</button>
+        <button routerLink="/">Back to Home</button>
+
+    </section>
+
+} @else {
+
+    <p>No order to display.</p>
+    <button routerLink="/order">Start Order</button>
+
+}

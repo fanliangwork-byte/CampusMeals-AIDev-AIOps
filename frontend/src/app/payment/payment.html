@@ -1,0 +1,38 @@
+<h1>Choose a payment method</h1>
+
+<p>Demo only - no money will be collected.</p>
+
+<div class="payment-container">
+
+    <section>
+
+        @for (method of methods; track method) {
+            <p>
+                <label>
+                    <input type="radio"
+                           name="payment"
+                           [value]="method"
+                           [(ngModel)]="paymentMethod">
+
+                    {{method}}
+                </label>
+            </p>
+        }
+
+    </section>
+
+    <section>
+        <h2>Order Total</h2>
+
+        <h3>${{cartService.total().toFixed(2)}}</h3>
+
+        <button (click)="submitOrder()">
+            Submit Order
+        </button>
+
+        <button routerLink="/checkout">Back</button>
+
+        <button routerLink="/order">Cancel</button>
+    </section>
+
+</div>

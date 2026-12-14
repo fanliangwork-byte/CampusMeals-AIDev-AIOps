@@ -1,0 +1,68 @@
+.hero {
+    display: flex;
+    align-items: center;
+    gap: 50px;
+    background-color: #f6f5f0;
+    padding: 40px;
+    text-align: left;
+}
+
+.hero-text {
+    flex: 1;
+}
+
+.hero-text h1 {
+    font-size: 54px;
+    color: #24382b;
+    margin: 20px 0;
+}
+
+.hero-text p {
+    line-height: 1.7;
+}
+
+.hero-gallery {
+    flex: 1;
+}
+
+.hero-photo {
+    height: 340px;
+    background-color: #e3e5de;
+    background-size: cover;
+    background-position: center;
+    border-radius: 8px;
+}
+
+.photo-controls {
+    text-align: center;
+    margin-top: 10px;
+}
+
+.benefits {
+    text-align: center;
+    padding: 40px 0;
+}
+
+.benefit-list {
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+}
+
+.benefit-list div {
+    flex: 1;
+}
+
+@media (max-width: 700px) {
+    .hero, .benefit-list {
+        flex-direction: column;
+    }
+
+    .hero-gallery {
+        width: 100%;
+    }
+
+    .hero-text h1 {
+        font-size: 36px;
+    }
+}

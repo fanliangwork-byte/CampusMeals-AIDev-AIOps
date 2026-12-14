@@ -1,0 +1,47 @@
+<section class="hero">
+    <div class="hero-text">
+        <p>MADE FOR CAMPUS LIFE</p>
+
+        <h1>Good food.<br>Less waiting.</h1>
+
+        <p>Discover selected meals, order ahead,
+            and pick up between classes.</p>
+
+        <button routerLink="/order">Start Order →</button>
+    </div>
+
+    <div class="hero-gallery">
+        <div class="hero-photo"
+             [style.background-image]="'url(' + photos[photoIndex] + ')'">
+        </div>
+
+        <div class="photo-controls">
+            <button (click)="previousPhoto()">❮</button>
+
+            {{photoIndex + 1}} / {{photos.length}}
+
+            <button (click)="nextPhoto()">❯</button>
+        </div>
+    </div>
+</section>
+
+<section class="benefits">
+    <h2>Better meals for busy days.</h2>
+
+    <div class="benefit-list">
+        <div>
+            <h3>Curated Menu</h3>
+            <p>Fewer choices. Better meals.</p>
+        </div>
+
+        <div>
+            <h3>Fast Ordering</h3>
+            <p>Spend less time ordering and more time living.</p>
+        </div>
+
+        <div>
+            <h3>Campus Pickup</h3>
+            <p>Convenient locations and scheduled pickup.</p>
+        </div>
+    </div>
+</section>

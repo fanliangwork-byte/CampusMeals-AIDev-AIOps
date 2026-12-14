@@ -1,0 +1,30 @@
+
+# Dependencies
+node_modules/
+
+# Build output and cache
+dist/
+.angular/
+.cache/
+coverage/
+
+# Secrets and credentials
+.env
+.env.*
+.aws/
+*.pem
+*.key
+credentials
+
+# Temporary files and logs
+*.log
+*.zip
+New Text Document.txt
+bedrock-scan-us-east-1.json
+
+# Local screenshots
+docs/screenshots/
+
+# Operating system files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,82 @@
+<h1>Order Your Meals</h1>
+<div class="menu-dates">
+
+    <h3>Choose Your Menu Date</h3>
+
+    @for (day of cartService.menuDays(); track day.date) {
+    <button [class.selected]="cartService.menuDay() === day.date" [disabled]="day.slots.length === 0"
+        (click)="cartService.selectMenuDay(day.date)">
+
+        {{day.label}} — {{day.date}}
+
+    </button>
+    }
+
+</div>
+<div class="menu-layout">
+
+    <aside class="categories">
+
+        <h3>Categories</h3>
+
+        @for (category of categories; track category) {
+        <button (click)="scrollToCategory($index)">
+            {{category}}
+        </button>
+        }
+
+        <hr>
+
+        <h3>Cart ({{cartService.count()}})</h3>
+
+        @for (item of cartService.items(); track item.id) {
+        <p>{{item.name}} x {{item.quantity}}</p>
+        }
+
+        <p>Subtotal: ${{cartService.subtotal().toFixed(2)}}</p>
+
+        <button routerLink="/checkout">Checkout</button>
+
+    </aside>
+
+    <div class="menu-content">
+
+        @for (category of categories; track category) {
+
+        <section [id]="'category-' + $index">
+
+            <h2>{{category}}</h2>
+
+            <div class="food-grid">
+
+                @for (item of getItems(category); track item.id) {
+
+                <div class="food-card">
+
+                    <img [src]="'images/food-' + item.id + '.jpg'" [alt]="item.name">
+
+                    <h3>{{item.name}}</h3>
+
+                    <p>${{item.price.toFixed(2)}}</p>
+
+                    <button (click)="cartService.decreaseItem(item.id)" [disabled]="getQuantity(item.id) === 0">
+                        -
+                    </button>
+
+                    {{getQuantity(item.id)}}
+
+                    <button (click)="addItem(item)">+</button>
+
+                </div>
+
+                }
+
+            </div>
+
+        </section>
+
+        }
+
+    </div>
+
+</div>
