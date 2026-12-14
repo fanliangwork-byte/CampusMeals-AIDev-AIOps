@@ -1,0 +1,21 @@
+
+version: 0.2
+
+env:
+  parameter-store:
+    AWS_BEARER_TOKEN_BEDROCK: /campusmeals/bedrock/api-key
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+
+  build:
+    commands:
+      - rm -f docs/coding-agent-review-01-single-ec2.json
+      - node agents/coding-agent.cjs
+      - test -s docs/coding-agent-review-01-single-ec2.json
+
+artifacts:
+  files:
+    - docs/coding-agent-review-01-single-ec2.json
