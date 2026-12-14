@@ -1,0 +1,9 @@
+version: 0.2
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  build:
+    commands:
+      - sha256sum "$CODEBUILD_SRC_DIR_OpsProposal/generated/aiops-proposal.json"
+      - node agents/aiops-agent.cjs apply "$CODEBUILD_SRC_DIR_OpsProposal/generated/aiops-proposal.json"

@@ -1,0 +1,20 @@
+version: 0.2
+env:
+  parameter-store:
+    AWS_BEARER_TOKEN_BEDROCK: /campusmeals/bedrock/api-key
+  exported-variables:
+    - REVIEW_SUMMARY
+    - REVIEW_URL
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  build:
+    commands:
+      - node agents/aiops-agent.cjs diagnose
+      - export REVIEW_SUMMARY="$(node -e 'const r=require("./generated/aiops-proposal.json"); const e=r.evidence,p=r.proposal; console.log("CPU alarm > "+e.alarm.threshold+"%; ASG max "+e.group.max+" -> "+p.newMax+", desired "+e.group.desired+" -> "+p.newDesired+". Review the AI reasoning in build logs before approval.")')"
+      - export REVIEW_URL="https://${AWS_DEFAULT_REGION}.console.aws.amazon.com/codesuite/codebuild/projects/campusmeals-aiops-diagnose/build/${CODEBUILD_BUILD_ID}/?region=${AWS_DEFAULT_REGION}"
+      - sha256sum generated/aiops-proposal.json
+artifacts:
+  files:
+    - generated/aiops-proposal.json
